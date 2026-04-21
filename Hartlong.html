@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HARTLONG</title>
+
+<style>
+body { margin:0; font-family:Arial; background:#0b0f14; color:white; }
+header { background:#111827; padding:15px; text-align:center; font-size:28px; font-weight:bold; color:#00ffc3; }
+
+/* NAVBAR */
+nav { background:#1f2937; }
+nav ul { list-style:none; margin:0; padding:0; display:flex; justify-content:center; }
+nav li { position:relative; }
+nav a { display:block; padding:14px 20px; color:white; text-decoration:none; }
+nav a:hover { background:#00ffc3; color:black; }
+
+/* DROPDOWN */
+nav ul ul {
+    display:none;
+    position:absolute;
+    background:#111827;
+    top:100%;
+    min-width:180px;
+}
+nav ul li:hover > ul { display:block; }
+
+.container { padding:20px; }
+.card { background:#111827; padding:20px; margin:15px 0; border-radius:12px; box-shadow:0 0 10px rgba(0,255,195,0.2); }
+
+.grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:15px; }
+
+.btn { background:#00ffc3; color:black; padding:10px; border:none; cursor:pointer; border-radius:5px; }
+
+input, textarea { width:100%; padding:10px; margin:5px 0; }
+
+.post { background:#0f172a; padding:15px; margin-top:10px; border-radius:10px; }
+img, video { max-width:100%; border-radius:10px; margin-top:10px; }
+
+</style>
+
+<script src="https://s3.tradingview.com/tv.js"></script>
+</head>
+
+<body>
+
+<header>📊 HARTLONG</header>
+
+<nav>
+<ul>
+<li><a href="#">HOME</a>
+<ul><li><a href="#">Dashboard</a></li><li><a href="#">News</a></li></ul>
+</li>
+<li><a href="#">EQUITY</a>
+<ul><li><a href="#">Intraday</a></li><li><a href="#">Swing</a></li></ul>
+</li>
+<li><a href="#">COMMODITY</a>
+<ul><li><a href="#">Gold</a></li><li><a href="#">Crude</a></li></ul>
+</li>
+<li><a href="#">MUTUAL FUND</a>
+<ul><li><a href="#">SIP</a></li><li><a href="#">Lumpsum</a></li></ul>
+</li>
+<li><a href="#">ETF</a>
+<ul><li><a href="#">Index ETF</a></li><li><a href="#">Gold ETF</a></li></ul>
+</li>
+</ul>
+</nav>
+
+<div class="container">
+
+<!-- LIVE CHARTS -->
+<div class="card">
+<h3>📈 Live Market Chart (Nifty)</h3>
+<div id="nifty_chart"></div>
+</div>
+
+<div class="card">
+<h3>₿ BTC Live Chart</h3>
+<div id="btc_chart"></div>
+</div>
+
+<!-- SIGNAL + PCR -->
+<div class="grid">
+<div class="card">
+<h3>🔔 Auto Signal</h3>
+<p id="signal">Loading...</p>
+</div>
+
+<div class="card">
+<h3>📊 PCR</h3>
+<p id="pcr">Loading...</p>
+</div>
+</div>
+
+<!-- OPTION CHAIN -->
+<div class="card">
+<h3>📉 Option Chain (Top Levels)</h3>
+<p id="optionData">Loading...</p>
+</div>
+
+<!-- POST SYSTEM -->
+<div class="card">
+<h3>🧠 Post Strategy / Image / Video</h3>
+<textarea id="textPost" placeholder="Write your trading strategy..."></textarea>
+<input type="file" id="mediaFile" accept="image/*,video/*">
+<button class="btn" onclick="addPost()">Post</button>
+
+<div id="posts"></div>
+</div>
+
+</div>
+
+<script>
+
+// Charts
+new TradingView.widget({ width:"100%", height:400, symbol:"NSE:NIFTY", interval:"1", timezone:"Asia/Kolkata", theme:"dark", container_id:"nifty_chart" });
+new TradingView.widget({ width:"100%", height:400, symbol:"BINANCE:BTCUSDT", interval:"5", theme:"dark", container_id:"btc_chart" });
+
+// PCR + Option Chain
+async function loadData() {
+    try {
+        const res = await fetch("https://api.allorigins.win/raw?url=https://www.nseindia.com/api/option-chain-indices?symbol=NIFTY");
+        const data = await res.json();
+
+        let ceOI = 0, peOI = 0;
+        let strikes = [];
+
+        data.records.data.slice(0,10).forEach(item => {
+            if(item.CE && item.PE) {
+                ceOI += item.CE.openInterest;
+                peOI += item.PE.openInterest;
+                strikes.push(`Strike ${item.strikePrice}: CE ${item.CE.openInterest} | PE ${item.PE.openInterest}`);
+            }
+        });
+
+        let pcr = (peOI/ceOI).toFixed(2);
+        document.getElementById("pcr").innerText = "PCR: " + pcr;
+
+        document.getElementById("optionData").innerHTML = strikes.join("<br>");
+
+        generateSignal(pcr);
+
+    } catch {
+        document.getElementById("pcr").innerText = "Error";
+    }
+}
+
+// Signal Logic
+function generateSignal(pcr) {
+    let signal = "";
+    if(pcr > 1.2) signal = "BUY CE 🚀";
+    else if(pcr < 0.8) signal = "BUY PE ⚡";
+    else signal = "WAIT ⚠️";
+    document.getElementById("signal").innerText = signal;
+}
+
+// Post system
+function addPost() {
+    let text = document.getElementById("textPost").value;
+    let file = document.getElementById("mediaFile").files[0];
+
+    let postDiv = document.createElement("div");
+    postDiv.className = "post";
+
+    if(text) postDiv.innerHTML += `<p>${text}</p>`;
+
+    if(file) {
+        let url = URL.createObjectURL(file);
+        if(file.type.startsWith("image")) {
+            postDiv.innerHTML += `<img src="${url}">`;
+        } else if(file.type.startsWith("video")) {
+            postDiv.innerHTML += `<video controls src="${url}"></video>`;
+        }
+    }
+
+    document.getElementById("posts").prepend(postDiv);
+}
+
+// Auto refresh
+setInterval(loadData, 30000);
+loadData();
+
+</script>
+
+</body>
+</html>

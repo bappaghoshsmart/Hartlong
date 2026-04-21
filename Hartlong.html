@@ -7,16 +7,18 @@
 
 <style>
 body { margin:0; font-family:Arial; background:#0b0f14; color:white; }
-header { background:#111827; padding:15px; text-align:center; font-size:28px; font-weight:bold; color:#00ffc3; }
 
-/* NAVBAR */
+header { background:#111827; padding:15px; text-align:center; }
+header h1 { color:#00ffc3; margin:0; }
+header p { color:gray; margin:5px 0 0; }
+
 nav { background:#1f2937; }
 nav ul { list-style:none; margin:0; padding:0; display:flex; justify-content:center; }
 nav li { position:relative; }
-nav a { display:block; padding:14px 20px; color:white; text-decoration:none; }
+nav a { padding:14px 20px; display:block; color:white; text-decoration:none; }
 nav a:hover { background:#00ffc3; color:black; }
 
-/* DROPDOWN */
+/* Dropdown */
 nav ul ul {
     display:none;
     position:absolute;
@@ -27,15 +29,43 @@ nav ul ul {
 nav ul li:hover > ul { display:block; }
 
 .container { padding:20px; }
-.card { background:#111827; padding:20px; margin:15px 0; border-radius:12px; box-shadow:0 0 10px rgba(0,255,195,0.2); }
 
-.grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:15px; }
+.card {
+    background:#111827;
+    padding:20px;
+    margin:15px 0;
+    border-radius:12px;
+    box-shadow:0 0 10px rgba(0,255,195,0.15);
+    transition:0.3s;
+}
+.card:hover { transform:scale(1.02); }
 
-.btn { background:#00ffc3; color:black; padding:10px; border:none; cursor:pointer; border-radius:5px; }
+.grid {
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(300px,1fr));
+    gap:15px;
+}
 
-input, textarea { width:100%; padding:10px; margin:5px 0; }
+textarea, input { width:100%; padding:10px; margin:5px 0; }
 
-.post { background:#0f172a; padding:15px; margin-top:10px; border-radius:10px; }
+.btn {
+    background:#00ffc3;
+    color:black;
+    padding:10px;
+    border:none;
+    cursor:pointer;
+    border-radius:5px;
+}
+
+table { width:100%; text-align:center; border-collapse:collapse; }
+th, td { padding:8px; border-bottom:1px solid #333; }
+
+.post {
+    background:#0f172a;
+    padding:15px;
+    margin-top:10px;
+    border-radius:10px;
+}
 img, video { max-width:100%; border-radius:10px; margin-top:10px; }
 
 </style>
@@ -45,21 +75,203 @@ img, video { max-width:100%; border-radius:10px; margin-top:10px; }
 
 <body>
 
-<header>📊 HARTLONG</header>
+<header>
+<h1>📊 HARTLONG</h1>
+<p>Smart Trading Dashboard</p>
+</header>
 
 <nav>
 <ul>
 <li><a href="#">HOME</a>
-<ul><li><a href="#">Dashboard</a></li><li><a href="#">News</a></li></ul>
+<ul>
+<li><a href="#">Dashboard</a></li>
+<li><a href="#">Updates</a></li>
+</ul>
 </li>
+
 <li><a href="#">EQUITY</a>
-<ul><li><a href="#">Intraday</a></li><li><a href="#">Swing</a></li></ul>
+<ul>
+<li><a href="#">Intraday</a></li>
+<li><a href="#">Swing</a></li>
+</ul>
 </li>
+
 <li><a href="#">COMMODITY</a>
-<ul><li><a href="#">Gold</a></li><li><a href="#">Crude</a></li></ul>
+<ul>
+<li><a href="#">Gold</a></li>
+<li><a href="#">Crude</a></li>
+</ul>
 </li>
+
 <li><a href="#">MUTUAL FUND</a>
-<ul><li><a href="#">SIP</a></li><li><a href="#">Lumpsum</a></li></ul>
+<ul>
+<li><a href="#">SIP</a></li>
+<li><a href="#">Lumpsum</a></li>
+</ul>
+</li>
+
+<li><a href="#">ETF</a>
+<ul>
+<li><a href="#">Index ETF</a></li>
+<li><a href="#">Gold ETF</a></li>
+</ul>
+</li>
+
+</ul>
+</nav>
+
+<div class="container">
+
+<!-- LIVE CHART -->
+<div class="card">
+<h3>📈 Live Nifty Chart</h3>
+<div id="chart"></div>
+</div>
+
+<!-- PCR + SIGNAL -->
+<div class="grid">
+
+<div class="card">
+<h3>📊 PCR</h3>
+<p id="pcr">Loading...</p>
+</div>
+
+<div class="card">
+<h3>🔔 Signal</h3>
+<h2 id="signal">WAIT</h2>
+<p id="reason">Loading...</p>
+</div>
+
+</div>
+
+<!-- OPTION CHAIN -->
+<div class="card">
+<h3>📉 Option Chain</h3>
+<table>
+<thead>
+<tr>
+<th>Strike</th>
+<th>CE OI</th>
+<th>PE OI</th>
+</tr>
+</thead>
+<tbody id="optionTable"></tbody>
+</table>
+<p style="font-size:12px; color:gray;">Auto refresh every 30 sec</p>
+</div>
+
+<!-- POST STRATEGY -->
+<div class="card">
+<h3>🧠 Post Trading Strategy</h3>
+<textarea id="textPost" placeholder="Write your strategy..."></textarea>
+<input type="file" id="mediaFile" accept="image/*,video/*">
+<button class="btn" onclick="addPost()">Post</button>
+
+<div id="posts"></div>
+</div>
+
+</div>
+
+<script>
+
+// TradingView Chart
+new TradingView.widget({
+    width:"100%",
+    height:400,
+    symbol:"NSE:NIFTY",
+    interval:"1",
+    theme:"dark",
+    container_id:"chart"
+});
+
+// Load Option Chain + PCR
+async function loadData() {
+    try {
+        const res = await fetch("https://api.allorigins.win/raw?url=https://www.nseindia.com/api/option-chain-indices?symbol=NIFTY");
+        const data = await res.json();
+
+        let ce=0, pe=0;
+        let rows="";
+
+        data.records.data.slice(0,10).forEach(item=>{
+            if(item.CE && item.PE){
+                ce+=item.CE.openInterest;
+                pe+=item.PE.openInterest;
+
+                rows+=`<tr>
+                <td>${item.strikePrice}</td>
+                <td>${item.CE.openInterest}</td>
+                <td>${item.PE.openInterest}</td>
+                </tr>`;
+            }
+        });
+
+        let pcr=(pe/ce).toFixed(2);
+
+        document.getElementById("pcr").innerText="PCR: "+pcr;
+        document.getElementById("optionTable").innerHTML=rows;
+
+        generateSignal(pcr);
+
+    } catch {
+        document.getElementById("pcr").innerText="Error loading";
+    }
+}
+
+// Signal Logic
+function generateSignal(pcr){
+    let s="", r="";
+
+    if(pcr>1.2){
+        s="BUY CE 🚀";
+        r="Bullish market";
+    }
+    else if(pcr<0.8){
+        s="BUY PE ⚡";
+        r="Bearish market";
+    }
+    else{
+        s="WAIT ⚠️";
+        r="Sideways";
+    }
+
+    document.getElementById("signal").innerText=s;
+    document.getElementById("reason").innerText=r;
+}
+
+// Post System
+function addPost(){
+    let text=document.getElementById("textPost").value;
+    let file=document.getElementById("mediaFile").files[0];
+
+    let div=document.createElement("div");
+    div.className="post";
+
+    let time=new Date().toLocaleTimeString();
+    div.innerHTML+=`<small>${time}</small>`;
+
+    if(text) div.innerHTML+=`<p>${text}</p>`;
+
+    if(file){
+        let url=URL.createObjectURL(file);
+        if(file.type.startsWith("image")){
+            div.innerHTML+=`<img src="${url}">`;
+        } else {
+            div.innerHTML+=`<video controls src="${url}"></video>`;
+        }
+    }
+
+    document.getElementById("posts").prepend(div);
+}
+
+// Auto Refresh
+setInterval(loadData,30000);
+loadData();
+
+</script>
+
+</body>
+    </html><ul><li><a href="#">SIP</a></li><li><a href="#">Lumpsum</a></li></ul>
 </li>
 <li><a href="#">ETF</a>
 <ul><li><a href="#">Index ETF</a></li><li><a href="#">Gold ETF</a></li></ul>
